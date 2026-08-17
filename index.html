@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CALCULATOR</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #000;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.calculator {
+    width: 390px;
+    max-width: 96vw;
+    padding: 18px;
+    background: #000;
+}
+
+.display {
+    height: 210px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-end;
+    padding: 10px;
+    overflow: hidden;
+}
+
+.history {
+    width: 100%;
+    height: 30px;
+    color: #777;
+    text-align: right;
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+#display {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: white;
+    text-align: right;
+    font-size: 58px;
+    font-weight: 300;
+}
+
+.buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 11px;
+}
+
+button {
+    border: none;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #303030;
+    color: white;
+    font-size: 22px;
+    cursor: pointer;
+    transition: .08s;
+    user-select: none;
+}
+
+button:hover {
+    filter: brightness(1.2);
+}
+
+button:active {
+    transform: scale(.88);
+    filter: brightness(1.5);
+}
+
+.function {
+    background: #a5a5a5;
+    color: #000;
+}
+
+.operator {
+    background: #ff9500;
+    color: white;
+}
+
+.memory {
+    background: #202020;
+    color: #bbb;
+    font-size: 16px;
+}
+
+.zero {
+    grid-column: span 2;
+    aspect-ratio: 2 / 1;
+    border-radius: 100px;
+    text-align: left;
+    padding-left: 28px;
+}
+
+@media (max-height: 750px) {
+    .display {
+        height: 145px;
+    }
+}
+
+@media (max-width: 400px) {
+    .calculator {
+        padding: 10px;
+    }
+
+    button {
+        font-size: 19px;
+    }
+
+    #display {
+        font-size: 48px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="calculator">
+
+    <div class="display">
+        <div class="history" id="history"></div>
+        <input id="display" value="0" readonly>
+    </div>
+
+    <div class="buttons">
+
+        <!-- MEMORY -->
+        <button class="memory" onclick="memoryClear()">MC</button>
+        <button class="memory" onclick="memoryRecall()">MR</button>
+        <button class="memory" onclick="memoryAdd()">M+</button>
+        <button class="memory" onclick="memorySubtract()">M−</button>
+
+        <!-- FUNCTIONS -->
+        <button class="function" onclick="clearCalculator()">AC</button>
+        <button class="function" onclick="deleteLast()">DEL</button>
+        <button class="function" onclick="toggleSign()">±</button>
+        <button class="function" onclick="percent()">%</button>
+
+        <button class="function" onclick="squareRoot()">√</button>
+        <button class="function" onclick="square()">x²</button>
+        <button class="function" onclick="reciprocal()">1/x</button>
+        <button class="function" onclick="insertPi()">π</button>
+
+        <!-- NUMBERS AND OPERATORS -->
+        <button onclick="number('7')">7</button>
+        <button onclick="number('8')">8</button>
+        <button onclick="number('9')">9</button>
+        <button class="operator" onclick="chooseOperator('÷')">÷</button>
+
+        <button onclick="number('4')">4</button>
+        <button onclick="number('5')">5</button>
+        <button onclick="number('6')">6</button>
+        <button class="operator" onclick="chooseOperator('×')">×</button>
+
+        <button onclick="number('1')">1</button>
+        <button onclick="number('2')">2</button>
+        <button onclick="number('3')">3</button>
+        <button class="operator" onclick="chooseOperator('−')">−</button>
+
+        <button class="zero" onclick="number('0')">0</button>
+        <button onclick="decimal()">.</button>
+        <button class="operator" onclick="chooseOperator('+')">+</button>
+
+        <button onclick="parenthesis()">()</button>
+        <button class="operator" onclick="calculate()">=</button>
+
+    </div>
+</div>
+
+<script>
+
+let current = "0";
+let previous = null;
+let operator = null;
+let waiting = false;
+let memory = 0;
+let openParentheses = 0;
+
+const display = document.getElementById("display");
+const history = document.getElementById("history");
+
+function update() {
+    display.value = current;
+}
+
+function number(num) {
+
+    if (current === "Error" || waiting) {
+        current = num;
+        waiting = false;
+    }
+    else if (current === "0") {
+        current = num;
+    }
+    else {
+        current += num;
+    }
+
+    update();
+}
+
+function decimal() {
+
+    if (current === "Error") {
+        current = "0.";
+        waiting = false;
+    }
+    else if (waiting) {
+        current = "0.";
+        waiting = false;
+    }
+    else if (!current.includes(".")) {
+        current += ".";
+    }
+
+    update();
+}
+
+function chooseOperator(op) {
+
+    if (current === "Error") return;
+
+    if (operator !== null && !waiting) {
+        calculate();
+    }
+
+    previous = parseFloat(current);
+    operator = op;
+    waiting = true;
+
+    history.textContent = previous + " " + operator;
+}
+
+function calculate() {
+
+    if (operator === null || previous === null) {
+        return;
+    }
+
+    const currentNumber = parseFloat(current);
+    let result;
+
+    switch (operator) {
+
+        case "+":
+            result = previous + currentNumber;
+            break;
+
+        case "−":
+            result = previous - currentNumber;
+            break;
+
+        case "×":
+            result = previous * currentNumber;
+            break;
+
+        case "÷":
+
+            if (currentNumber === 0) {
+                current = "Error";
+                history.textContent = "Cannot divide by zero";
+                previous = null;
+                operator = null;
+                waiting = false;
+                update();
+                return;
+            }
+
+            result = previous / currentNumber;
+            break;
+    }
+
+    history.textContent =
+        previous + " " + operator + " " + currentNumber + " =";
+
+    current = formatNumber(result);
+
+    previous = null;
+    operator = null;
+    waiting = true;
+
+    update();
+}
+
+function formatNumber(number) {
+
+    if (!Number.isFinite(number)) {
+        return "Error";
+    }
+
+    return Number(number.toPrecision(12)).toString();
+}
+
+function clearCalculator() {
+
+    current = "0";
+    previous = null;
+    operator = null;
+    waiting = false;
+    openParentheses = 0;
+
+    history.textContent = "";
+
+    update();
+}
+
+function deleteLast() {
+
+    if (current === "Error") {
+        clearCalculator();
+        return;
+    }
+
+    if (waiting) {
+        return;
+    }
+
+    if (current.length > 1) {
+        current = current.slice(0, -1);
+    }
+    else {
+        current = "0";
+    }
+
+    update();
+}
+
+function toggleSign() {
+
+    if (current === "Error") return;
+
+    if (current !== "0") {
+
+        if (current.startsWith("-")) {
+            current = current.slice(1);
+        }
+        else {
+            current = "-" + current;
+        }
+    }
+
+    update();
+}
+
+function percent() {
+
+    if (current === "Error") return;
+
+    current = formatNumber(parseFloat(current) / 100);
+
+    waiting = true;
+
+    update();
+}
+
+function squareRoot() {
+
+    if (current === "Error") return;
+
+    const value = parseFloat(current);
+
+    if (value < 0) {
+        current = "Error";
+        history.textContent = "Invalid square root";
+    }
+    else {
+        history.textContent = "√" + value;
+        current = formatNumber(Math.sqrt(value));
+    }
+
+    waiting = true;
+
+    update();
+}
+
+function square() {
+
+    if (current === "Error") return;
+
+    const value = parseFloat(current);
+
+    history.textContent = value + "²";
+
+    current = formatNumber(value * value);
+
+    waiting = true;
+
+    update();
+}
+
+function reciprocal() {
+
+    if (current === "Error") return;
+
+    const value = parseFloat(current);
+
+    if (value === 0) {
+        current = "Error";
+        history.textContent = "Cannot divide by zero";
+    }
+    else {
+        history.textContent = "1/" + value;
+        current = formatNumber(1 / value);
+    }
+
+    waiting = true;
+
+    update();
+}
+
+function insertPi() {
+
+    current = formatNumber(Math.PI);
+
+    waiting = true;
+
+    history.textContent = "π";
+
+    update();
+}
+
+function parenthesis() {
+
+    if (current === "Error") {
+        clearCalculator();
+    }
+
+    if (openParentheses === 0) {
+
+        if (current !== "0" && !waiting) {
+            current += "×";
+        }
+
+        current += "(";
+        openParentheses++;
+
+    }
+    else {
+
+        current += ")";
+        openParentheses--;
+    }
+
+    waiting = false;
+
+    update();
+}
+
+/* MEMORY */
+
+function memoryClear() {
+    memory = 0;
+}
+
+function memoryRecall() {
+    current = formatNumber(memory);
+    waiting = true;
+    update();
+}
+
+function memoryAdd() {
+
+    const value = parseFloat(current);
+
+    if (!isNaN(value)) {
+        memory += value;
+    }
+}
+
+function memorySubtract() {
+
+    const value = parseFloat(current);
+
+    if (!isNaN(value)) {
+        memory -= value;
+    }
+}
+
+/* KEYBOARD + NUMPAD */
+
+document.addEventListener("keydown", function(event) {
+
+    const key = event.key;
+
+    /* Numbers */
+    if (key >= "0" && key <= "9") {
+        number(key);
+        return;
+    }
+
+    /* Decimal */
+    if (key === ".") {
+        decimal();
+        return;
+    }
+
+    /* Addition */
+    if (key === "+") {
+        chooseOperator("+");
+        return;
+    }
+
+    /* Subtraction */
+    if (key === "-") {
+        chooseOperator("−");
+        return;
+    }
+
+    /* Multiplication */
+    if (key === "*" || key === "Multiply") {
+        chooseOperator("×");
+        return;
+    }
+
+    /* Division */
+    if (key === "/" || key === "Divide") {
+        event.preventDefault();
+        chooseOperator("÷");
+        return;
+    }
+
+    /* Percentage */
+    if (key === "%") {
+        percent();
+        return;
+    }
+
+    /* Enter / Numpad Enter / Equal */
+    if (
+        key === "Enter" ||
+        key === "="
+    ) {
+        event.preventDefault();
+        calculate();
+        return;
+    }
+
+    /* Escape / C */
+    if (
+        key === "Escape" ||
+        key.toLowerCase() === "c"
+    ) {
+        clearCalculator();
+        return;
+    }
+
+    /* Backspace / Delete */
+    if (
+        key === "Backspace" ||
+        key === "Delete"
+    ) {
+        event.preventDefault();
+        deleteLast();
+        return;
+    }
+
+    /* Parentheses */
+    if (key === "(" || key === ")") {
+        parenthesis();
+        return;
+    }
+
+    /* Square root shortcut */
+    if (key.toLowerCase() === "r") {
+        squareRoot();
+        return;
+    }
+
+    /* Square shortcut */
+    if (key.toLowerCase() === "s") {
+        square();
+        return;
+    }
+
+});
+
+update();
+
+</script>
+
+</body>
+</html>
